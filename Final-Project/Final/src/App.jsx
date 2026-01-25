@@ -1,15 +1,18 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useContext } from "react";
 import { Routes, Route } from "react-router-dom";
+import { UserContext } from "./components/UserContext";
 import Header from "./components/Header";
 import UserForm from "./components/UserForm";
 import Question from "./components/Question";
 import Results from "./components/Results";
 
 function App() {
+  const { name: userName } = useContext(UserContext); // <-- USA IL CONTEXT per il nome
+  
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState([]);
-  const [userName, setUserName] = useState("");
   const [element, setElement] = useState("");
+  const [artwork, setArtwork] = useState(null);
   const [shuffledOptions, setShuffledOptions] = useState([]);
 
   const questions = [
@@ -71,23 +74,21 @@ function App() {
     setCurrentQuestionIndex(currentQuestionIndex + 1);
   }
 
-
   // Handle when user submits their name (reset quiz)
-  function handleUserFormSubmit(name) {
-    setUserName(name);
+  function handleUserFormSubmit() {  // <-- NON SERVE PIÙ IL PARAMETRO
     setCurrentQuestionIndex(0);
     setAnswers([]);
     setElement("");
     setArtwork(null);
   }
 
+  // Handle restart quiz
   function handleRestart() {
-    setCurrentQuestionIndex(0); // go back to first question
+    setCurrentQuestionIndex(0);
     setAnswers([]);
-    setElement("");             // clear previous result
-    // userName stays the same
+    setElement("");
+    setArtwork(null);
   }
-
 
   // Determine final god/element based on answers
   function determineElement(answers) {
@@ -98,6 +99,35 @@ function App() {
     });
     return Object.keys(counts).reduce((a, b) => (counts[a] > counts[b] ? a : b));
   }
+
+  // Fetch artwork from Met Museum API
+  async function fetchArtwork(keyword) {
+    try {
+      const response = await fetch(
+        `https://collectionapi.metmuseum.org/public/collection/v1/search?q=${keyword}`
+      );
+      const data = await response.json();
+      
+      if (data.objectIDs && data.objectIDs.length > 0) {
+        const objectID = data.objectIDs[0];
+        const objectResponse = await fetch(
+          `https://collectionapi.metmuseum.org/public/collection/v1/objects/${objectID}`
+        );
+        const objectData = await objectResponse.json();
+        setArtwork(objectData);
+      }
+    } catch (error) {
+      console.error("Error fetching artwork:", error);
+      setArtwork(null);
+    }
+  }
+
+  // Fetch artwork when quiz is completed
+  useEffect(() => {
+    if (currentQuestionIndex === questions.length && element) {
+      fetchArtwork(keywords[element]);
+    }
+  }, [element]);
 
   return (
     <>
@@ -116,10 +146,9 @@ function App() {
             ) : (
               <Results
                 element={element}
-                userName={userName}
+                artwork={artwork}
                 onRestart={handleRestart}
               />
-
             )
           }
         />
